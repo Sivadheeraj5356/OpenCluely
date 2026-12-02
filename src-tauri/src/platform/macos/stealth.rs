@@ -29,7 +29,9 @@ fn status_for(major: Option<u32>) -> StealthStatus {
         Some(m) if m >= 15 => format!(
             "macOS {m}: capture exclusion is NOT reliable. Apps that use ScreenCaptureKit (native Zoom, Teams, QuickTime, OBS) can still see this overlay. Share a single window, or keep the overlay on a display you are not sharing."
         ),
-        Some(m) => format!("macOS {m}: overlay excluded from screen sharing and recording (sharingType none)."),
+        Some(m) => format!(
+            "macOS {m}: overlay excluded from screen sharing and recording (sharingType none)."
+        ),
         None => "macOS version unknown: capture exclusion applied but unverified.".to_string(),
     };
     StealthStatus {

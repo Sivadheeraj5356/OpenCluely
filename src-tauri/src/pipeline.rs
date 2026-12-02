@@ -481,7 +481,8 @@ impl PipelineRuntime {
         #[cfg(any(target_os = "windows", target_os = "macos"))]
         {
             #[cfg(target_os = "windows")]
-            let grabber = WindowsScreenGrabber::with_scale_and_origin(scale_factor, origin_override);
+            let grabber =
+                WindowsScreenGrabber::with_scale_and_origin(scale_factor, origin_override);
             #[cfg(target_os = "macos")]
             let grabber = MacosScreenGrabber::with_scale_and_origin(scale_factor, origin_override);
             let frame = grabber.capture_screen(rect)?;

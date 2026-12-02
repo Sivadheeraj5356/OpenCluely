@@ -83,7 +83,10 @@ mod tests {
             width: 300,
             height: 200,
         };
-        assert_eq!(region_in_points(r, 2.0, Some((2880, 0))), (1450, 20, 300, 200));
+        assert_eq!(
+            region_in_points(r, 2.0, Some((2880, 0))),
+            (1450, 20, 300, 200)
+        );
         assert_eq!(region_in_points(r, 1.0, None), (10, 20, 300, 200));
     }
 }
