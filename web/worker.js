@@ -207,6 +207,23 @@ async function handleV1(request, env) {
   return json({ error: { message: "all providers failed: " + failovers.join(" | ") } }, 502);
 }
 
+// Whisper transcription for the desktop app: POST /v1/audio/transcriptions (multipart, Bearer = access code). Groq only.
+async function handleTranscribe(request, env) {
+  if (!env.GROQ_API_KEY) return json({ error: { message: "no Groq key" } }, 503);
+  const type = request.headers.get("content-type") || "";
+  if (!type.startsWith("multipart/form-data")) return json({ error: { message: "multipart required" } }, 400);
+  const len = Number(request.headers.get("content-length") || 0);
+  if (len > 8_000_000) return json({ error: { message: "audio too large" } }, 413);
+  const t0 = Date.now();
+  const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+    method: "POST",
+    headers: { authorization: `Bearer ${env.GROQ_API_KEY}`, "content-type": type },
+    body: request.body,
+  });
+  await record(env, { ts: Date.now(), provider: "groq", model: "whisper", ok: res.ok, ms: Date.now() - t0, failovers: [], chars: 0, image: false });
+  return new Response(res.body, { status: res.status, headers: { "content-type": res.headers.get("content-type") || "application/json", "cache-control": "no-store" } });
+}
+
 async function handleStats(env) {
   const raw = env.STATS ? await env.STATS.get("log") : null;
   const log = raw ? JSON.parse(raw) : [];
@@ -254,6 +271,10 @@ export default {
     }
     if (request.method === "GET" && url.pathname === "/dashboard") {
       return new Response(DASH_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+    }
+    if (request.method === "POST" && url.pathname === "/v1/audio/transcriptions") {
+      if (!authed(request, env)) return json({ error: { message: "access code required" } }, 401);
+      return handleTranscribe(request, env);
     }
     if (request.method === "POST" && url.pathname === "/v1/chat/completions") {
       if (!authed(request, env)) return json({ error: { message: "access code required" } }, 401);

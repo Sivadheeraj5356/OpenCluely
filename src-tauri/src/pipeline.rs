@@ -212,8 +212,10 @@ impl PipelineRuntime {
                     ));
                 }
             }
-            SttEngineMode::GroqWhisper if secrets::load_api_key("groq").is_none() => {
-                return Err("Groq Whisper needs a Groq API key in Settings -> AI Models (or switch to Offline Voice).".to_string());
+            SttEngineMode::GroqWhisper
+                if secrets::load_api_key("groq").is_none() && web_backend_stt(&settings).is_none() =>
+            {
+                return Err("Voice needs either a Groq API key or the web backend access code in Settings -> AI Models (or switch to Offline Voice).".to_string());
             }
             SttEngineMode::Deepgram if secrets::load_api_key("deepgram").is_none() => {
                 return Err(
@@ -677,6 +679,20 @@ fn analyze_captured_frame(
     }
 }
 
+/// Web-backend Whisper endpoint and access code, used when no local Groq key is stored.
+fn web_backend_stt(settings: &AppSettings) -> Option<(String, String)> {
+    let key = secrets::load_api_key("custom").filter(|k| !k.is_empty())?;
+    let route = settings
+        .routes
+        .iter()
+        .find(|r| r.provider == crate::config::settings::LlmProviderId::Custom)?;
+    let base = route.base_url.as_deref()?.trim().trim_end_matches('/');
+    if base.is_empty() {
+        return None;
+    }
+    Some((format!("{base}/audio/transcriptions"), key))
+}
+
 async fn transcribe_turn(
     whisper: &Arc<WhisperEngine>,
     http: &reqwest::Client,
@@ -693,8 +709,19 @@ async fn transcribe_turn(
                 .map_err(|e| format!("whisper task join error: {e}"))?
         }
         SttEngineMode::GroqWhisper => {
-            let key = secrets::load_api_key("groq")
-                .ok_or_else(|| "Missing Groq API key in Credential Manager".to_string())?;
+            let Some(key) = secrets::load_api_key("groq") else {
+                let (url, key) = web_backend_stt(settings).ok_or_else(|| {
+                    "No Groq key and no web backend access code stored".to_string()
+                })?;
+                return cloud_stt::transcribe_whisper_at(
+                    http,
+                    &url,
+                    &key,
+                    &settings.whisper_language,
+                    &samples,
+                )
+                .await;
+            };
             cloud_stt::transcribe_cloud(
                 http,
                 SttEngineMode::GroqWhisper,

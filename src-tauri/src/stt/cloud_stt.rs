@@ -61,6 +61,44 @@ struct AzureSttResponse {
     display_text: Option<String>,
 }
 
+pub const GROQ_STT_URL: &str = "https://api.groq.com/openai/v1/audio/transcriptions";
+
+/// Whisper transcription against any Groq-compatible `/audio/transcriptions` endpoint (Groq itself or the OpenCluely web backend).
+pub async fn transcribe_whisper_at(
+    client: &reqwest::Client,
+    url: &str,
+    api_key: &str,
+    language: &str,
+    samples_16khz: &[f32],
+) -> Result<String, String> {
+    if samples_16khz.is_empty() {
+        return Ok(String::new());
+    }
+    let wav = encode_pcm16_wav(samples_16khz, 16_000);
+    let file_part = multipart::Part::bytes(wav)
+        .file_name("turn.wav")
+        .mime_str("audio/wav")
+        .map_err(|e| e.to_string())?;
+    let mut form = multipart::Form::new()
+        .text("model", "whisper-large-v3-turbo")
+        .part("file", file_part);
+    if !language.is_empty() && language != "auto" {
+        form = form.text("language", language.to_string());
+    }
+    let res = client
+        .post(url)
+        .bearer_auth(api_key)
+        .multipart(form)
+        .send()
+        .await
+        .map_err(|e| format!("Whisper request error: {e}"))?;
+    if !res.status().is_success() {
+        return Err(format!("Whisper HTTP {}", res.status()));
+    }
+    let body: OpenAiSttResponse = res.json().await.map_err(|e| e.to_string())?;
+    Ok(body.text.unwrap_or_default().trim().to_string())
+}
+
 /// Optional cloud STT fallback when local Whisper is disabled or bypassed.
 pub async fn transcribe_cloud(
     client: &reqwest::Client,
