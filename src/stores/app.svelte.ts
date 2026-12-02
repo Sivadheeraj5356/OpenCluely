@@ -35,7 +35,7 @@ export const defaultSettings: AppSettings = {
   codingLanguage: 'cpp',
   activeSkill: 'dsa',
   audioSourceMode: 'dual',
-  sttEngine: 'local_whisper',
+  sttEngine: 'groq_whisper',
   whisperModel: 'small.q5_0',
   whisperLanguage: 'en',
   vadSilenceMs: 1800,
@@ -52,9 +52,9 @@ export const defaultSettings: AppSettings = {
   },
   windowGapPx: 10,
   routes: [
+    { provider: 'groq', model: 'openai/gpt-oss-120b', enabled: true },
+    { provider: 'openrouter', model: 'openrouter/free', enabled: true },
     { provider: 'gemini', model: 'gemini-2.5-flash', enabled: true },
-    { provider: 'groq', model: 'llama-3.3-70b-versatile', enabled: false },
-    { provider: 'openrouter', model: 'openrouter/auto', enabled: false },
     { provider: 'openai', model: 'gpt-4.1-mini', enabled: false },
     { provider: 'anthropic', model: 'claude-sonnet-4-20250514', enabled: false },
     {

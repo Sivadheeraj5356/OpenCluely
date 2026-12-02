@@ -92,14 +92,14 @@ export const PROVIDER_PRESETS: readonly ProviderPresetMeta[] = [
   {
     id: 'groq',
     name: 'Groq',
-    defaultModel: 'llama-3.3-70b-versatile',
+    defaultModel: 'openai/gpt-oss-120b',
     requiresKey: true,
     hint: 'Sub-300ms token generation & fast Whisper fallback.',
   },
   {
     id: 'openrouter',
     name: 'OpenRouter',
-    defaultModel: 'openrouter/auto',
+    defaultModel: 'openrouter/free',
     requiresKey: true,
     hint: 'Access free and frontier models behind one BYOK key.',
   },

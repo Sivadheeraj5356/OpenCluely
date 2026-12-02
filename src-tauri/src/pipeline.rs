@@ -24,6 +24,16 @@ use crate::platform::windows::{
     ocr::WindowsOcrEngine,
 };
 
+#[cfg(target_os = "macos")]
+use crate::platform::imaging::{encode_frame_jpeg, frame_fingerprint};
+#[cfg(target_os = "macos")]
+use crate::platform::macos::{audio::MacosAudioCapture, capture::MacosScreenGrabber};
+
+#[cfg(target_os = "windows")]
+type PlatformAudioCapture = WindowsAudioCapture;
+#[cfg(target_os = "macos")]
+type PlatformAudioCapture = MacosAudioCapture;
+
 const MAX_HISTORY_MESSAGES: usize = 30;
 const MAX_DROPPED_TEXT_BYTES: u64 = 512 * 1024;
 const MAX_DROPPED_IMAGE_BYTES: u64 = 10 * 1024 * 1024;
@@ -114,8 +124,8 @@ pub struct PipelineRuntime {
 }
 
 struct ActiveAudioPipeline {
-    #[cfg(target_os = "windows")]
-    capture: WindowsAudioCapture,
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    capture: PlatformAudioCapture,
     stop_tx: Option<tokio::sync::oneshot::Sender<()>>,
     task: tauri::async_runtime::JoinHandle<()>,
 }
@@ -219,12 +229,12 @@ impl PipelineRuntime {
             _ => {}
         }
 
-        #[cfg(target_os = "windows")]
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
         {
             let (tx, mut rx) = mpsc::unbounded_channel::<AudioChunk>();
             let (err_tx, mut err_rx) = mpsc::unbounded_channel::<(AudioSourceKind, String)>();
             let (stop_tx, mut stop_rx) = tokio::sync::oneshot::channel::<()>();
-            let capture = WindowsAudioCapture::with_error_channel(tx, err_tx);
+            let capture = PlatformAudioCapture::with_error_channel(tx, err_tx);
             let (mic_on, loopback_on) = match settings.audio_source_mode {
                 AudioSourceMode::Mic => (true, false),
                 AudioSourceMode::Loopback => (false, true),
@@ -377,10 +387,10 @@ impl PipelineRuntime {
             Ok(())
         }
 
-        #[cfg(not(target_os = "windows"))]
+        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
         {
             let _ = (app, settings);
-            Err("Audio capture implemented on Windows in Milestone 1".to_string())
+            Err("Audio capture is not available on this platform".to_string())
         }
     }
 
@@ -391,7 +401,7 @@ impl PipelineRuntime {
             .map_err(|_| "audio worker lock poisoned".to_string())?
             .take();
         if let Some(mut worker) = taken {
-            #[cfg(target_os = "windows")]
+            #[cfg(any(target_os = "windows", target_os = "macos"))]
             {
                 let _ = worker.capture.stop();
             }
@@ -468,10 +478,13 @@ impl PipelineRuntime {
         settings: &AppSettings,
         skip_if_unchanged: bool,
     ) -> Result<(CaptureSummary, String, Option<Vec<u8>>), String> {
-        #[cfg(target_os = "windows")]
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
         {
-            let frame = WindowsScreenGrabber::with_scale_and_origin(scale_factor, origin_override)
-                .capture_screen(rect)?;
+            #[cfg(target_os = "windows")]
+            let grabber = WindowsScreenGrabber::with_scale_and_origin(scale_factor, origin_override);
+            #[cfg(target_os = "macos")]
+            let grabber = MacosScreenGrabber::with_scale_and_origin(scale_factor, origin_override);
+            let frame = grabber.capture_screen(rect)?;
             let hash = frame_fingerprint(&frame.rgba);
 
             if skip_if_unchanged
@@ -496,7 +509,7 @@ impl PipelineRuntime {
             analyze_captured_frame(&frame, settings, "captured screen")
         }
 
-        #[cfg(not(target_os = "windows"))]
+        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
         {
             let _ = (
                 scale_factor,
@@ -505,7 +518,7 @@ impl PipelineRuntime {
                 settings,
                 skip_if_unchanged,
             );
-            Err("Screen capture implemented on Windows in Milestone 1".to_string())
+            Err("Screen capture is not available on this platform".to_string())
         }
     }
 
@@ -639,10 +652,27 @@ fn analyze_captured_frame(
         ))
     }
 
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "macos")]
+    {
+        // No fast local OCR on macOS yet: send the frame to the multimodal model.
+        let _ = settings;
+        let jpeg = encode_frame_jpeg(frame, 1600, 84)?;
+        Ok((
+            CaptureSummary {
+                skipped_unchanged: false,
+                used_ocr_fast_path: false,
+                ocr_elapsed_ms: None,
+                ocr_preview: String::new(),
+            },
+            format!("Analyze this {source_label} and solve or explain clearly."),
+            Some(jpeg),
+        ))
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     {
         let _ = (frame, settings, source_label);
-        Err("Image OCR and capture encoding implemented on Windows in Milestone 1".to_string())
+        Err("Image capture encoding is not available on this platform".to_string())
     }
 }
 

@@ -131,7 +131,7 @@ describe('SettingsDrawer tabs & API key UI', () => {
     ) as HTMLButtonElement;
     saveBtn.click();
     flushSync();
-    expect(onSaveKey).toHaveBeenCalledWith('gemini', 'test-gemini-key');
+    expect(onSaveKey).toHaveBeenCalledWith('groq', 'test-gemini-key');
 
     unmount(instance);
     target.remove();
@@ -196,7 +196,7 @@ describe('Onboarding Step 2 API key setup', () => {
     continueBtn.click();
     flushSync();
 
-    expect(target.textContent).toContain('gemini API Key');
+    expect(target.textContent).toContain('groq API Key');
     const keyInput = target.querySelector('input[type="password"]') as HTMLInputElement;
     keyInput.value = 'AIza-demo-test-key';
     keyInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -208,7 +208,7 @@ describe('Onboarding Step 2 API key setup', () => {
     saveKeyBtn.click();
     flushSync();
 
-    expect(onSaveKey).toHaveBeenCalledWith('gemini', 'AIza-demo-test-key');
+    expect(onSaveKey).toHaveBeenCalledWith('groq', 'AIza-demo-test-key');
 
     unmount(instance);
     target.remove();
@@ -712,7 +712,7 @@ describe('Single-session AnswerDeck, Voice Input, Guide & Logs, and Whisper cont
     flushSync();
 
     const engineBtn = Array.from(target.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Offline Voice')
+      b.textContent?.includes('Groq Cloud Voice')
     ) as HTMLButtonElement;
     engineBtn.click();
     flushSync();

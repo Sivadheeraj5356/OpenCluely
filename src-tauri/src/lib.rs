@@ -1387,6 +1387,9 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
+            // No Dock icon and no Cmd-Tab entry on macOS.
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let loaded = load_settings(app.handle());
             let profile = load_profile(app.handle());
             let chats = load_chats(app.handle());
