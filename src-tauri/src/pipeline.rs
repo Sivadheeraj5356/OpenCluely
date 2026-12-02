@@ -213,7 +213,8 @@ impl PipelineRuntime {
                 }
             }
             SttEngineMode::GroqWhisper
-                if secrets::load_api_key("groq").is_none() && web_backend_stt(&settings).is_none() =>
+                if secrets::load_api_key("groq").is_none()
+                    && web_backend_stt(&settings).is_none() =>
             {
                 return Err("Voice needs either a Groq API key or the web backend access code in Settings -> AI Models (or switch to Offline Voice).".to_string());
             }
