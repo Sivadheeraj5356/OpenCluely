@@ -26,7 +26,8 @@ function safeEqual(a, b) {
 }
 
 function authed(request, env) {
-  const code = request.headers.get("x-access-code") || "";
+  const bearer = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const code = request.headers.get("x-access-code") || bearer;
   return Boolean(env.ACCESS_CODE) && safeEqual(code, env.ACCESS_CODE);
 }
 
@@ -151,6 +152,61 @@ async function handleAsk(request, env) {
   return json({ error: "all providers failed", failovers }, 502);
 }
 
+// OpenAI-compatible endpoint for the desktop app: POST /v1/chat/completions (Bearer = access code).
+// Tries Groq, then OpenRouter, then Gemini. Streams the first provider that accepts the request.
+const OPENAI_COMPAT = {
+  groq: ["https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY"],
+  openrouter: ["https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY"],
+  gemini: ["https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "GEMINI_API_KEY"],
+};
+
+async function handleV1(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (_) {
+    return json({ error: { message: "bad json" } }, 400);
+  }
+  if (!Array.isArray(body.messages) || body.messages.length > 60) return json({ error: { message: "bad messages" } }, 400);
+  const hasImage = JSON.stringify(body.messages).includes('"image_url"');
+  const failovers = [];
+  for (const p of PROVIDERS) {
+    const [url, keyName] = OPENAI_COMPAT[p.id];
+    if (!env[keyName]) {
+      failovers.push(`${p.id}: no key`);
+      continue;
+    }
+    if (hasImage && !p.vision) {
+      failovers.push(`${p.id}: no vision`);
+      continue;
+    }
+    const t0 = Date.now();
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${env[keyName]}`, "x-title": "OpenCluely" },
+        body: JSON.stringify({
+          model: p.model,
+          messages: body.messages,
+          stream: body.stream !== false,
+          temperature: typeof body.temperature === "number" ? body.temperature : 0.25,
+          max_tokens: Math.min(Number(body.max_tokens) || 4096, 8192),
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      await record(env, { ts: Date.now(), provider: p.id, model: p.model, ok: true, ms: Date.now() - t0, failovers, chars: 0, image: hasImage });
+      return new Response(res.body, {
+        status: 200,
+        headers: { "content-type": res.headers.get("content-type") || "text/event-stream", "cache-control": "no-store", "x-provider": p.id },
+      });
+    } catch (e) {
+      failovers.push(`${p.id}: ${e.message}`);
+    }
+  }
+  await record(env, { ts: Date.now(), provider: null, ok: false, ms: 0, failovers, chars: 0, image: hasImage });
+  return json({ error: { message: "all providers failed: " + failovers.join(" | ") } }, 502);
+}
+
 async function handleStats(env) {
   const raw = env.STATS ? await env.STATS.get("log") : null;
   const log = raw ? JSON.parse(raw) : [];
@@ -198,6 +254,10 @@ export default {
     }
     if (request.method === "GET" && url.pathname === "/dashboard") {
       return new Response(DASH_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+    }
+    if (request.method === "POST" && url.pathname === "/v1/chat/completions") {
+      if (!authed(request, env)) return json({ error: { message: "access code required" } }, 401);
+      return handleV1(request, env);
     }
     if (url.pathname.startsWith("/api/")) {
       if (!authed(request, env)) return json({ error: "access code required" }, 401);

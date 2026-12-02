@@ -418,7 +418,7 @@
                     onkeydown={(e) => {
                       if (e.key === 'Enter') saveKeyInput('custom', 'OpenAI-Compatible');
                     }}
-                    placeholder={hasStoredKey ? '•••••••••••• (enter new to replace)' : 'Optional Bearer API Key'}
+                    placeholder={hasStoredKey ? '•••••••••••• (enter new to replace)' : 'Web backend access code (or Bearer API key)'}
                     class="flex-1 rounded-lg border border-white/10 bg-black/35 px-2.5 py-1.5 text-[11px] font-mono text-slate-200 outline-none focus:border-emerald-400/50"
                   />
                   <button

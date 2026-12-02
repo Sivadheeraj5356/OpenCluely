@@ -127,11 +127,11 @@ export const PROVIDER_PRESETS: readonly ProviderPresetMeta[] = [
   },
   {
     id: 'custom',
-    name: 'OpenAI-Compatible',
-    defaultModel: 'llama-3.3-70b-instruct',
+    name: 'Web backend / OpenAI-Compatible',
+    defaultModel: 'auto',
     requiresKey: false,
-    defaultBaseUrl: 'http://127.0.0.1:1234/v1',
-    hint: 'Meta, DeepSeek, LM Studio, or vLLM compatible endpoint.',
+    defaultBaseUrl: 'https://opencluely-web.sivadheeraj5356.workers.dev/v1',
+    hint: 'Default: your OpenCluely web app. Paste its access code below, no provider keys needed. Also works with LM Studio, vLLM, etc.',
   },
 ];
 

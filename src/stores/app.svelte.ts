@@ -65,9 +65,9 @@ export const defaultSettings: AppSettings = {
     },
     {
       provider: 'custom',
-      model: 'llama-3.3-70b-instruct',
-      baseUrl: 'https://api.example.com/v1',
-      enabled: false,
+      model: 'auto',
+      baseUrl: 'https://opencluely-web.sivadheeraj5356.workers.dev/v1',
+      enabled: true,
     },
   ],
   typerWpm: 88,

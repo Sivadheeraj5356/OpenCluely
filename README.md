@@ -55,3 +55,7 @@ Needs Node 22 and Rust stable. On Windows also the MSVC build tools.
 ## License
 
 Apache-2.0, same as upstream. See `LICENSE`.
+
+## Web backend (no provider keys on your PC)
+
+The Custom / "Web backend" route points at the OpenCluely web app (`web/`, a Cloudflare Worker that holds the Groq, OpenRouter and Gemini keys server-side). In Settings, paste only the web app's access code into that route's key box. The app then streams answers through the Worker with automatic fallback. Provider keys you enter locally are still tried first.

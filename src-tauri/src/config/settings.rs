@@ -128,9 +128,9 @@ impl Default for AppSettings {
                 },
                 ProviderRoute {
                     provider: LlmProviderId::Custom,
-                    model: "llama-3.3-70b-instruct".to_string(),
-                    base_url: Some("https://api.example.com/v1".to_string()),
-                    enabled: false,
+                    model: "auto".to_string(),
+                    base_url: Some(WEB_BACKEND_URL.to_string()),
+                    enabled: true,
                 },
             ],
             typer_wpm: 88,
@@ -140,9 +140,22 @@ impl Default for AppSettings {
     }
 }
 
+/// Default OpenAI-compatible endpoint: the OpenCluely web app (Groq, OpenRouter, Gemini fallback). Needs the access code as the key.
+pub const WEB_BACKEND_URL: &str = "https://opencluely-web.sivadheeraj5356.workers.dev/v1";
+
 /// Ensures missing default provider presets are present and never boots locked in click-through mode.
 pub fn normalize_loaded_settings(mut settings: AppSettings) -> AppSettings {
     settings.stealth.click_through = false;
+    // Upgrade the old placeholder custom route to the OpenCluely web backend preset.
+    for r in settings.routes.iter_mut() {
+        if r.provider == LlmProviderId::Custom
+            && r.base_url.as_deref() == Some("https://api.example.com/v1")
+        {
+            r.base_url = Some(WEB_BACKEND_URL.to_string());
+            r.model = "auto".to_string();
+            r.enabled = true;
+        }
+    }
     for preset in AppSettings::default().routes {
         if !settings
             .routes
