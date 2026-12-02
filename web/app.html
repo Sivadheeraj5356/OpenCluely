@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>OpenCluely</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#0b0d12;color:#e7e9ee;display:flex;flex-direction:column;height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid #222735}header a{color:#8ab4ff;text-decoration:none;margin-left:14px}
+#log{flex:1;overflow:auto;padding:16px;max-width:860px;width:100%;margin:0 auto}
+.m{margin:10px 0;padding:10px 14px;border-radius:10px;white-space:pre-wrap;word-break:break-word}.u{background:#1a2133;margin-left:15%}.a{background:#141821;border:1px solid #222735}
+.meta{font-size:12px;color:#7d869c;margin-top:6px}
+form{display:flex;gap:8px;padding:12px 16px;border-top:1px solid #222735;max-width:860px;width:100%;margin:0 auto}
+textarea{flex:1;background:#141821;color:inherit;border:1px solid #2a3144;border-radius:8px;padding:10px;font:inherit;resize:none;height:56px}
+button,label.b{background:#3b6cf6;color:#fff;border:0;border-radius:8px;padding:0 16px;cursor:pointer;display:flex;align-items:center}label.b{background:#2a3144}
+#gate{position:fixed;inset:0;background:#0b0d12;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px}input{background:#141821;color:inherit;border:1px solid #2a3144;border-radius:8px;padding:10px;font:inherit}
+</style></head><body>
+<div id="gate"><h2>OpenCluely</h2><input id="code" type="password" placeholder="Access code" autocomplete="current-password"><button onclick="unlock()" style="height:40px">Enter</button><div id="gerr" style="color:#f77"></div></div>
+<header><b>OpenCluely</b><span><a href="/dashboard">Dashboard</a><a href="#" onclick="lock();return false">Lock</a></span></header>
+<div id="log"></div>
+<form onsubmit="send(event)"><label class="b">Image<input id="img" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><textarea id="q" placeholder="Ask anything. Enter to send, Shift+Enter for newline."></textarea><button>Send</button></form>
+<script>
+let code=sessionStorage.getItem("oc_code")||"",hist=[];const $=s=>document.getElementById(s);
+function lock(){sessionStorage.removeItem("oc_code");location.reload()}
+async function unlock(){code=$("code").value;const r=await fetch("/api/stats",{headers:{"x-access-code":code}});if(r.ok){sessionStorage.setItem("oc_code",code);$("gate").remove()}else $("gerr").textContent="Wrong code"}
+$("code").addEventListener("keydown",e=>{if(e.key==="Enter")unlock()});
+if(code)fetch("/api/stats",{headers:{"x-access-code":code}}).then(r=>{if(r.ok)$("gate").remove()});
+function add(c,t,meta){const d=document.createElement("div");d.className="m "+c;d.textContent=t;if(meta){const s=document.createElement("div");s.className="meta";s.textContent=meta;d.appendChild(s)}$("log").appendChild(d);$("log").scrollTop=1e9;return d}
+function readImg(f){return new Promise(res=>{const r=new FileReader();r.onload=()=>res({mime:f.type,data:String(r.result).split(",")[1]});r.readAsDataURL(f)})}
+$("q").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send(e)}});
+async function send(e){e.preventDefault();const t=$("q").value.trim();if(!t)return;$("q").value="";let image=null;const f=$("img").files[0];if(f){image=await readImg(f);$("img").value=""}
+hist.push({role:"user",content:t});add("u",t+(image?"  [image attached]":""));const w=add("a","Thinking...");
+try{const r=await fetch("/api/ask",{method:"POST",headers:{"content-type":"application/json","x-access-code":code},body:JSON.stringify({messages:hist,image})});const d=await r.json();
+if(!r.ok){w.textContent="Error: "+(d.error||r.status)+(d.failovers?" ("+d.failovers.join("; ")+")":"");hist.pop();return}
+w.textContent=d.text;const m=document.createElement("div");m.className="meta";m.textContent=d.provider+" / "+d.model+" / "+d.ms+" ms"+(d.failovers.length?" / fell back: "+d.failovers.join(", "):"");w.appendChild(m);hist.push({role:"assistant",content:d.text})}catch(x){w.textContent="Network error";hist.pop()}}
+</script></body></html>

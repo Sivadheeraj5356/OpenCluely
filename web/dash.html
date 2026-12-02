@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>OpenCluely dashboard</title>
+<style>:root{color-scheme:dark}body{margin:0;font:14px/1.5 system-ui,sans-serif;background:#0b0d12;color:#e7e9ee;padding:20px;max-width:980px;margin:auto}a{color:#8ab4ff}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.c{background:#141821;border:1px solid #222735;border-radius:10px;padding:14px}.big{font-size:26px;font-weight:600}.ok{color:#5fd38d}.bad{color:#f77}
+table{width:100%;border-collapse:collapse;margin-top:8px}td,th{padding:6px 8px;border-bottom:1px solid #222735;text-align:left;font-size:13px}.bars{display:flex;align-items:flex-end;gap:3px;height:70px}.bars i{flex:1;background:#3b6cf6;min-height:2px;border-radius:2px}
+input{background:#141821;color:inherit;border:1px solid #2a3144;border-radius:8px;padding:8px}</style></head><body>
+<h2>OpenCluely dashboard <small><a href="/">back to app</a></small></h2><div id="gate"><input id="code" type="password" placeholder="Access code"> <button onclick="go()">Enter</button></div><div id="out"></div>
+<script>
+const $=s=>document.getElementById(s);let code=sessionStorage.getItem("oc_code")||"";if(code)load();
+function go(){code=$("code").value;load()}
+async function load(){const r=await fetch("/api/stats",{headers:{"x-access-code":code}});if(!r.ok){$("gate").style.display="block";return}sessionStorage.setItem("oc_code",code);$("gate").style.display="none";const d=await r.json();
+const max=Math.max(1,...d.hours);let h='<div class="g">';
+h+='<div class="c">Requests logged<div class="big">'+d.total+'</div></div><div class="c">Fell back at least once<div class="big">'+d.failoverEvents+'</div></div><div class="c">All providers failed<div class="big '+(d.failedAll?"bad":"ok")+'">'+d.failedAll+'</div></div></div>';
+h+='<h3>Providers (fallback order)</h3><table><tr><th>#</th><th>Provider</th><th>Model</th><th>Key</th><th>Calls</th><th>OK</th><th>Avg ms</th></tr>';
+d.order.forEach((p,i)=>{const s=d.providers[p.id];h+='<tr><td>'+(i+1)+'</td><td>'+p.id+'</td><td>'+p.model+(p.vision?" (vision)":"")+'</td><td class="'+(s.configured?"ok":"bad")+'">'+(s.configured?"set":"missing")+'</td><td>'+s.calls+'</td><td>'+s.ok+'</td><td>'+(s.avgMs??"-")+'</td></tr>'});
+h+='</table><h3>Last 24 hours</h3><div class="c"><div class="bars">'+d.hours.map(v=>'<i title="'+v+'" style="height:'+(v/max*100)+'%"></i>').join("")+'</div></div>';
+h+='<h3>Recent requests</h3><table><tr><th>Time</th><th>Provider</th><th>Result</th><th>ms</th><th>Notes</th></tr>'+d.recent.map(e=>'<tr><td>'+new Date(e.ts).toLocaleString()+'</td><td>'+(e.provider||"-")+'</td><td class="'+(e.ok?"ok":"bad")+'">'+(e.ok?"ok":"failed")+'</td><td>'+e.ms+'</td><td>'+(e.failovers||[]).join("; ")+(e.image?" [image]":"")+'</td></tr>').join("")+'</table>';
+h+='<p style="color:#7d869c">Only metadata is logged (provider, timing, size). Prompt and answer text are never stored.</p>';$("out").innerHTML=h}
+</script></body></html>

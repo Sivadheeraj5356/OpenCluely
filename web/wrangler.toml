@@ -1,0 +1,7 @@
+name = "opencluely-web"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[[kv_namespaces]]
+binding = "STATS"
+id = "ddaef67b416c4814b523fe6dc1b8035e"
